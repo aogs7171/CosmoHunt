@@ -1,4 +1,4 @@
-"""Deterministic seed data generator for CosmoHunt's 3 curated benchmark targets
+"""Deterministic seed data generator for CosmoHunt's 5 curated benchmark targets
 and the 5-entry Cold Case Anomaly Vault.
 """
 
@@ -35,6 +35,7 @@ def _generate_transit_light_curve(
     n_points: int = 1200,
     duration_days: float = 27.4,
     period_days: float = 3.36,
+    t0_days: float = 0.85,
     depth: float = 0.0012,
     transit_dur_days: float = 0.085,
     ttv_amp_days: float = 0.0,
@@ -50,10 +51,9 @@ def _generate_transit_light_curve(
 
     # Inject box/trapezoid-like transits
     n_epochs = int(np.ceil(duration_days / period_days)) + 1
-    t0 = 0.85
     for epoch in range(n_epochs):
         ttv_shift = ttv_amp_days * np.sin(2.0 * np.pi * epoch / ttv_period_epochs) if ttv_amp_days > 0 else 0.0
-        tc = t0 + epoch * period_days + ttv_shift
+        tc = t0_days + epoch * period_days + ttv_shift
         dt = np.abs(time - tc)
         in_transit = dt < (transit_dur_days / 2.0)
         # Soft ingress/egress
@@ -78,8 +78,44 @@ def _generate_transit_light_curve(
     })
 
 
+def _generate_microlensing_light_curve(
+    rng: np.random.Generator,
+    n_points: int = 1200,
+    duration_days: float = 27.4,
+    t0_days: float = 13.7,
+    t_e_days: float = 0.85,
+    a_max: float = 4.8,
+    noise_ppm: float = 220.0,
+    centroid_jitter_px: float = 0.007,
+) -> Dict[str, List[float]]:
+    """Generate a Paczynski point-source point-lens (PSPL) microlensing light curve."""
+    time = np.linspace(0.0, duration_days, n_points)
+    # Solve u_0 from A_max = (u_0^2 + 2) / (u_0 * sqrt(u_0^2 + 4))
+    # For A_max = 4.8, u_0 ~ 0.2108
+    u0 = float(np.sqrt(2.0 * (a_max / np.sqrt(a_max**2 - 1.0) - 1.0)))
+    u = np.sqrt(u0**2 + ((time - t0_days) / t_e_days) ** 2)
+    amplification = (u**2 + 2.0) / (u * np.sqrt(u**2 + 4.0))
+
+    # Subtle long-period baseline drift so Savitzky-Golay detrending has realistic work
+    baseline = 1.0 + 0.0004 * np.sin(2.0 * np.pi * time / 19.5)
+    sigma = noise_ppm * 1e-6
+    flux = baseline * amplification + rng.normal(0.0, sigma, size=n_points)
+    flux_err = np.full(n_points, sigma)
+
+    centroid_x = rng.normal(0.0, centroid_jitter_px, size=n_points)
+    centroid_y = rng.normal(0.0, centroid_jitter_px, size=n_points)
+
+    return _to_native({
+        "time": time,
+        "flux": flux,
+        "flux_err": flux_err,
+        "centroid_x": centroid_x,
+        "centroid_y": centroid_y,
+    })
+
+
 def build_cases() -> Dict[str, Dict[str, Any]]:
-    """Build the 3 curated benchmark targets."""
+    """Build the 5 curated benchmark targets."""
     rng = np.random.default_rng(42)
 
     # CASE 1: TOI-270 (Multi-Planet Confirmed)
@@ -88,6 +124,7 @@ def build_cases() -> Dict[str, Dict[str, Any]]:
         n_points=1200,
         duration_days=27.4,
         period_days=3.3601,
+        t0_days=0.85,
         depth=0.0014,
         transit_dur_days=0.078,
         ttv_amp_days=0.0,
@@ -107,6 +144,7 @@ def build_cases() -> Dict[str, Dict[str, Any]]:
         },
         "candidate_params": {
             "period_days": 3.3601,
+            "t0_days": 0.85,
             "semi_major_axis_au": 0.03197,
             "planet_mass_earth": 1.58,
             "planet_radius_earth": 1.206,
@@ -136,6 +174,7 @@ def build_cases() -> Dict[str, Dict[str, Any]]:
         n_points=1200,
         duration_days=27.4,
         period_days=0.42,
+        t0_days=0.31,
         depth=0.0085,
         transit_dur_days=0.055,
         ttv_amp_days=0.0,
@@ -155,6 +194,7 @@ def build_cases() -> Dict[str, Dict[str, Any]]:
         },
         "candidate_params": {
             "period_days": 0.42,
+            "t0_days": 0.31,
             "semi_major_axis_au": 0.0072,
             "planet_mass_earth": 14.5,
             "planet_radius_earth": 1.18,
@@ -182,6 +222,7 @@ def build_cases() -> Dict[str, Dict[str, Any]]:
         n_points=1200,
         duration_days=27.4,
         period_days=4.12,
+        t0_days=1.15,
         depth=0.0022,
         transit_dur_days=0.095,
         ttv_amp_days=4.2 / (24.0 * 60.0),  # 4.2 minutes TTV
@@ -202,6 +243,7 @@ def build_cases() -> Dict[str, Dict[str, Any]]:
         },
         "candidate_params": {
             "period_days": 4.12,
+            "t0_days": 1.15,
             "semi_major_axis_au": 0.049,
             "planet_mass_earth": 3.8,
             "planet_radius_earth": 1.65,
@@ -232,10 +274,120 @@ def build_cases() -> Dict[str, Dict[str, Any]]:
         "anomaly_signature": "SEC7_TTV_HARMONIC_DRIFT",
     }
 
+    # CASE 4: OGLE-2026-BLG-0412 (Isolated Stellar-Mass Black Hole / Microlensing)
+    case4_lc = _generate_microlensing_light_curve(
+        rng,
+        n_points=1200,
+        duration_days=27.4,
+        t0_days=13.7,
+        t_e_days=0.85,
+        a_max=4.8,
+        noise_ppm=220.0,
+        centroid_jitter_px=0.007,
+    )
+    case_4 = {
+        "case_id": "CASE_4_MICROLENSING_BH",
+        "target_name": "OGLE-2026-BLG-0412",
+        "sector": "OGLE Galactic Bulge",
+        "description": "Isolated stellar-mass black hole (M_lens = 7.4 M_sun) detected via upward symmetric Paczynski microlensing peak (A_max = 4.8x).",
+        "stellar_params": {
+            "mass_solar": 7.4,
+            "radius_solar": 0.000031,  # Schwarzschild/compact lens scale for display; source star is 1.0 R_sun
+            "teff_k": 5750,
+            "luminosity_solar": 0.001,
+        },
+        "candidate_params": {
+            "period_days": 27.4,
+            "t0_days": 13.7,
+            "semi_major_axis_au": 1.85,
+            "planet_mass_earth": 333000.0,  # 1.0 M_sun lensed background source star
+            "planet_radius_earth": 109.1,   # 1.0 R_sun
+            "eccentricity": 0.02,
+            "inclination_deg": 89.8,
+            "lens_mass_solar": 7.4,
+            "a_max": 4.8,
+            "einstein_crossing_days": 0.85,
+        },
+        "planets": [
+            {
+                "name": "OGLE-2026-BLG-0412 Source-Lens Trajectory",
+                "mass_earth": 333000.0,
+                "radius_earth": 109.1,
+                "period_days": 338.0,
+                "a_au": 1.85,
+                "e": 0.02,
+                "color": "#c084fc",
+            },
+        ],
+        "telemetry": case4_lc,
+        "quality_flags": [0] * len(case4_lc["time"]),
+        "monte_carlo_100kyr": {
+            "survival_probability": 0.999,
+            "median_megno": 2.00,
+            "max_eccentricity_drift": 0.001,
+        },
+        "ttv_minutes": 0.0,
+        "galactic_sector": "Galactic Bulge",
+        "anomaly_signature": "MICROLENS_BELL_AMPLIFICATION",
+    }
+
+    # CASE 5: K2-138 (Resonant 4-Planet Chain)
+    case5_lc = _generate_transit_light_curve(
+        rng,
+        n_points=1200,
+        duration_days=27.4,
+        period_days=2.353,
+        t0_days=0.72,
+        depth=0.00095,
+        transit_dur_days=0.072,
+        ttv_amp_days=0.0,
+        noise_ppm=150.0,
+        centroid_jitter_px=0.005,
+    )
+    case_5 = {
+        "case_id": "CASE_5_RESONANT_CHAIN_TRAPPIST",
+        "target_name": "K2-138",
+        "sector": "K2 Campaign 12",
+        "description": "Four sub-Neptunes (K2-138 b, c, d, e) locked in a 3:2 Mean Motion Resonance chain passing Hill Sphere spacing (delta_a > 3.5 r_H).",
+        "stellar_params": {
+            "mass_solar": 0.93,
+            "radius_solar": 0.86,
+            "teff_k": 5378,
+            "luminosity_solar": 0.53,
+        },
+        "candidate_params": {
+            "period_days": 2.353,
+            "t0_days": 0.72,
+            "semi_major_axis_au": 0.0338,
+            "planet_mass_earth": 3.1,
+            "planet_radius_earth": 1.51,
+            "eccentricity": 0.015,
+            "inclination_deg": 88.8,
+        },
+        "planets": [
+            {"name": "K2-138 b", "mass_earth": 3.1, "radius_earth": 1.51, "period_days": 2.353, "a_au": 0.0338, "e": 0.015, "color": "#38bdf8"},
+            {"name": "K2-138 c", "mass_earth": 6.3, "radius_earth": 2.30, "period_days": 3.560, "a_au": 0.0446, "e": 0.018, "color": "#818cf8"},
+            {"name": "K2-138 d", "mass_earth": 7.9, "radius_earth": 2.39, "period_days": 5.405, "a_au": 0.0589, "e": 0.016, "color": "#34d399"},
+            {"name": "K2-138 e", "mass_earth": 13.0, "radius_earth": 3.39, "period_days": 8.261, "a_au": 0.0782, "e": 0.014, "color": "#f472b6"},
+        ],
+        "telemetry": case5_lc,
+        "quality_flags": [0] * len(case5_lc["time"]),
+        "monte_carlo_100kyr": {
+            "survival_probability": 0.992,
+            "median_megno": 2.02,
+            "max_eccentricity_drift": 0.014,
+        },
+        "ttv_minutes": 0.3,
+        "galactic_sector": "Campaign 12 (Aquarius)",
+        "anomaly_signature": None,
+    }
+
     return _to_native({
         "CASE_1_VALIDATED": case_1,
         "CASE_2_GUARDRAIL_REJECT": case_2,
         "CASE_3_HIDDEN_BODY_GALACTIC": case_3,
+        "CASE_4_MICROLENSING_BH": case_4,
+        "CASE_5_RESONANT_CHAIN_TRAPPIST": case_5,
     })
 
 

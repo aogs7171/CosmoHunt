@@ -11,6 +11,7 @@
   },
   "candidate_params": {
     "period_days": 3.3601,
+    "t0_days": 0.85,
     "semi_major_axis_au": 0.03197,
     "planet_mass_earth": 1.58,
     "planet_radius_earth": 1.206,
