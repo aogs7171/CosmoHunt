@@ -1,0 +1,11 @@
+fastapi
+uvicorn[standard]
+websockets
+numpy
+scipy
+astropy
+rebound
+scikit-learn
+google-genai
+python-dotenv
+pydantic

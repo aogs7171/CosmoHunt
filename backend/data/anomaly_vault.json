@@ -1,0 +1,47 @@
+[
+  {
+    "vault_id": "AV-001",
+    "target_name": "TIC-402710280",
+    "galactic_sector": "Galactic Sector 7",
+    "anomaly_signature": "SEC7_TTV_HARMONIC_DRIFT",
+    "ttv_minutes": 4.2,
+    "residual_sigma": 4.7,
+    "notes": "Primary TTV + chaotic MEGNO prior to 2:1 MMR perturber injection."
+  },
+  {
+    "vault_id": "AV-002",
+    "target_name": "TIC-389104412",
+    "galactic_sector": "Galactic Sector 7",
+    "anomaly_signature": "SEC7_TTV_HARMONIC_DRIFT",
+    "ttv_minutes": 3.9,
+    "residual_sigma": 4.1,
+    "notes": "Co-located Sector 7 K-dwarf exhibiting identical 2:1 phase drift."
+  },
+  {
+    "vault_id": "AV-003",
+    "target_name": "TIC-411029384",
+    "galactic_sector": "Galactic Sector 7",
+    "anomaly_signature": "SEC7_TTV_HARMONIC_DRIFT",
+    "ttv_minutes": 4.5,
+    "residual_sigma": 4.9,
+    "notes": "Third independent Sector 7 system confirming systemic perturbation."
+  },
+  {
+    "vault_id": "AV-004",
+    "target_name": "KIC-8462852-REF",
+    "galactic_sector": "Cygnus Field",
+    "anomaly_signature": "APERIODIC_DUST_OCCULTATION",
+    "ttv_minutes": 0.0,
+    "residual_sigma": 6.2,
+    "notes": "Aperiodic deep dimming benchmark (non-resonant)."
+  },
+  {
+    "vault_id": "AV-005",
+    "target_name": "OGLE-2016-BLG-1195",
+    "galactic_sector": "Galactic Bulge",
+    "anomaly_signature": "MICROLENS_BELL_AMPLIFICATION",
+    "ttv_minutes": 0.0,
+    "residual_sigma": 5.4,
+    "notes": "Upward gravitational microlensing amplification reference."
+  }
+]
