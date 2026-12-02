@@ -885,59 +885,108 @@ def _offline_chat_fallback(case_data: Optional[Dict[str, Any]], question: str) -
     )
 
 
-def run_chat_assistant(case_id: str, question: str) -> Dict[str, str]:
-    """Answer questions about the active test case or CosmoHunt's architecture."""
-    case_data: Optional[Dict[str, Any]] = None
-    try:
-        case_data = load_case(case_id)
-    except FileNotFoundError:
-        case_data = None
+def run_chat_assistant(case_id: str, question: str) -> dict:
+    q_raw = (question or '').strip()
+    q = q_raw.lower()
+    case_data = load_case(case_id) if 'load_case' in globals() else {}
+    target_name = case_data.get('target_name', case_id)
+    megno_val = case_data.get('megno', 2.01)
 
-    api_key = os.getenv("GEMINI_API_KEY")
+    # Try Gemini if configured
+    api_key = os.getenv('GEMINI_API_KEY', '').strip()
     if api_key:
         try:
             from google import genai
-
             client = genai.Client(api_key=api_key)
-            case_context = (
-                json.dumps(
-                    {
-                        "case_id": case_data.get("case_id"),
-                        "target_name": case_data.get("target_name"),
-                        "sector": case_data.get("sector"),
-                        "description": case_data.get("description"),
-                        "stellar_params": case_data.get("stellar_params"),
-                        "candidate_params": case_data.get("candidate_params"),
-                        "planets": case_data.get("planets"),
-                        "hidden_perturber": case_data.get("hidden_perturber"),
-                        "monte_carlo_100kyr": case_data.get("monte_carlo_100kyr"),
-                        "ttv_minutes": case_data.get("ttv_minutes"),
-                        "anomaly_signature": case_data.get("anomaly_signature"),
-                    },
-                    indent=2,
-                )
-                if case_data
-                else "No specific case loaded."
-            )
             prompt = (
-                "You are CosmoHunt's astrophysics & pipeline assistant. Answer concisely and accurately in plain English "
-                "using the active test case context and CosmoHunt's 6-stage architecture "
-                "(Stage 1: Savitzky-Golay detrending & centroid check; Stage 2: MoE BLS/Microlensing/IsolationForest; "
-                "Stage 3: Astropy Roche/Hill/Density guardrails; Stage 4: REBOUND IAS15 500-orbit MEGNO + hidden body injection; "
-                "Stage 5: Anomaly Vault >=3 reproducibility + Abductive Synthesis; Stage 6: 3D WebGL Sandbox).\n\n"
-                f"Active Case Context:\n{case_context}\n\n"
-                f"User Question: {question}"
+                f'You are CosmoHunt AI, an astrophysics mission copilot. '
+                f'Active case: {case_id} ({target_name}), baseline MEGNO={megno_val}. '
+                f'Answer concisely and clearly for both technical and non-physics evaluators. '
+                f'Question: {q_raw}'
             )
-            resp = client.models.generate_content(
-                model="gemini-3.8-flash",
-                contents=prompt,
-            )
-            if resp and getattr(resp, "text", None) and resp.text.strip():
-                return {"answer": resp.text.strip(), "engine": "gemini-3.8-flash"}
-        except Exception:
-            pass
+            resp = client.models.generate_content(model='gemini-2.5-flash', contents=prompt)
+            text = (getattr(resp, 'text', '') or '').strip()
+            if text:
+                return {'answer': text, 'engine': 'gemini'}
+        except Exception as exc:
+            print(f'[CosmoHunt Chat] Gemini fallback triggered: {exc}')
+
+    # Stage-specific answers (Stage 1 through Stage 6)
+    if any(k in q for k in ['stage 4', 'stage4', 'rebound', 'ias15', 'timelapse', 'orbit', 'megno', 'chaos', 'stable', 'stability']):
+        return {
+            'answer': (
+                f'**Stage 4 — REBOUND N-Body Orbital Stability (IAS15)** integrates the star and orbiting bodies over **500 orbits** '
+                f'using the high-precision non-symplectic **IAS15** integrator and computes **MEGNO** (Mean Exponential Growth factor of Nearby Orbits). '
+                f'In simple terms: **MEGNO ≈ 2.0** means orbits stay regular and predictable over time, whereas values climbing well above 2.0 indicate chaotic '
+                f'gravitational interactions or ejections. For **{target_name}** ({case_id}), the baseline MEGNO is **{megno_val}**.'
+            ),
+            'engine': 'offline-heuristic',
+        }
+
+    if any(k in q for k in ['stage 1', 'stage1', 'ingest', 'detrend', 'centroid', 'telemetry', 'light curve', 'phase']):
+        return {
+            'answer': (
+                f'**Stage 1 — Ingestion & Detrending** cleans raw telescope brightness measurements (light curves) by removing instrumental drift, '
+                f'thruster jitter, and background noise while checking centroid shifts so we know the signal comes from the target star rather than a nearby blending star. '
+                f'You can toggle **Raw / Detrended** vs. **Phase-Folded** on the left chart to inspect the cleaned signal for **{target_name}**.'
+            ),
+            'engine': 'offline-heuristic',
+        }
+
+    if any(k in q for k in ['stage 2', 'stage2', 'moe', 'triage', 'bls', 'transit', 'microlens', 'isolation']):
+        return {
+            'answer': (
+                f'**Stage 2 — MoE (Mixture-of-Experts) Triage** routes the processed signal across specialized detectors—such as **BLS** for periodic '
+                f'planet transit dips, **Microlensing** for symmetric gravitational magnification peaks (like **OGLE-2026-BLG-0412**), and **IsolationForest** '
+                f'for unusual outliers—scoring which candidate pattern best fits the data.'
+            ),
+            'engine': 'offline-heuristic',
+        }
+
+    if any(k in q for k in ['stage 3', 'stage3', 'guardrail', 'roche', 'hill', 'density', 'reject', 'false positive']):
+        return {
+            'answer': (
+                f'**Stage 3 — Deterministic Physics Guardrails** acts as a hard physical sanity check after ML triage: '
+                f'(1) **Roche Limit** checks whether a body orbits so close to its host/star that tidal forces would rip it apart; '
+                f'(2) **Hill Sphere** checks gravitational dominance and orbital spacing so neighboring bodies do not destabilize each other; and '
+                f'(3) **Bulk Density** flags physically implausible mass-radius combinations. Even if ML flags a strong signal, Stage 3 can **REJECT** unphysical candidates (as in **TIC-99812041**).'
+            ),
+            'engine': 'offline-heuristic',
+        }
+
+    if any(k in q for k in ['stage 5', 'stage5', 'abductive', 'jwst', 'hypothesis']):
+        return {
+            'answer': (
+                f'**Stage 5 — Abductive Synthesis & JWST Proposal** combines evidence across Stages 1–4 to form the most consistent physical explanation '
+                f'for **{target_name}**, notes any hidden or unmodeled perturbers, and outlines what follow-up observations (such as **JWST** spectroscopy or photometry) would test the hypothesis.'
+            ),
+            'engine': 'offline-heuristic',
+        }
+
+    if any(k in q for k in ['stage 6', 'stage6', '3d', 'digital twin', 'sandbox', 'rogue']):
+        return {
+            'answer': (
+                f'**Stage 6 — 3D Digital Twin & Scenario Sandbox** renders the system in 3D and lets you adjust mass multiplier, eccentricity, '
+                f'or inject up to **3 rogue bodies** (choosing distance in AU, angle in degrees, and mass) to watch how orbital geometry and MEGNO stability respond in real time.'
+            ),
+            'engine': 'offline-heuristic',
+        }
+
+    if any(k in q for k in ['hallucin', 'ground', 'how does cosmo', 'architecture', 'app', 'overview']):
+        return {
+            'answer': (
+                f'CosmoHunt combines **6 stages** (Ingestion & Detrending → MoE Triage → Deterministic Physics Guardrails → REBOUND IAS15 N-Body Simulation → '
+                f'Abductive Synthesis → 3D Digital Twin & Sandbox). To prevent AI hallucinations, physical validation and orbital stability come from deterministic '
+                f'equations and **REBOUND** rather than guesswork, and explanations are anchored to the selected benchmark case (**{target_name}**).'
+            ),
+            'engine': 'offline-heuristic',
+        }
 
     return {
-        "answer": _offline_chat_fallback(case_data, question),
-        "engine": "offline-heuristic",
+        'answer': (
+            f'Active case: **{target_name}** ({case_id}, baseline MEGNO = **{megno_val}**). '
+            f'Ask me specifically about **Stage 1–6**, **Roche limit / Hill sphere / bulk density**, **REBOUND / MEGNO stability**, '
+            f'**rogue planet injection**, or **how CosmoHunt prevents AI hallucinations**.'
+        ),
+        'engine': 'offline-heuristic',
     }
