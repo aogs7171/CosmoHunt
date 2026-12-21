@@ -1,5 +1,17 @@
-.venv/
-node_modules/
+# Secrets
 .env
+backend/.env
+
+# Python
+.venv/
+venv/
 __pycache__/
+*.pyc
+
+# Node / Vite
+node_modules/
+frontend/node_modules/
+frontend/dist/
+
+# macOS
 .DS_Store

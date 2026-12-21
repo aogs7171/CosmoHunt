@@ -681,7 +681,7 @@ export default function App() {
           </div>
           <div>
             <div style={{ fontSize: '16px', fontWeight: 700, letterSpacing: '0.02em' }}>
-              COSMOHUNT <span style={{ color: '#38bdf8', fontWeight: 500 }}>// GALACTIC SEISMOMETER</span>
+              COSMOHUNT <span style={{ color: '#38bdf8', fontWeight: 500 }}>// COSMIC SEISMOMETER</span>
             </div>
             <div style={{ fontSize: '12px', color: '#94a3b8' }}>
               Autonomous 6-Stage Astrophysical Discovery &amp; Characterization Pipeline
